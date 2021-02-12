@@ -23,7 +23,7 @@ import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hashing;
 import com.google.common.hash.HashingOutputStream;
 import com.google.common.io.ByteStreams;
-import net.opengis.swe.v20.BlockComponent;
+import net.opengis.swe.v20.DataArray;
 import net.opengis.swe.v20.DataComponent;
 import net.opengis.swe.v20.DataEncoding;
 import net.opengis.swe.v20.JSONEncoding;
@@ -85,8 +85,14 @@ public class DataComponentChecks
             if (c != root)
                 hasher.putUnencodedChars(c.getName() != null ? c.getName() : "");
             hasher.putUnencodedChars(getComponentType(c.getClass()));
-            if (c instanceof BlockComponent)
-                hasher.putInt(c.getComponentCount());
+            if (c instanceof DataArray)
+            {
+                boolean varSize = ((DataArray) c).isVariableSize();
+                if (varSize)
+                    hasher.putInt(-1);
+                else
+                    hasher.putInt(c.getComponentCount());
+            }
         }
         
         return hasher.hash();
