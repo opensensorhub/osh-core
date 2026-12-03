@@ -403,6 +403,7 @@ public abstract class InMemoryBaseFeatureStore<T extends IFeature, VF extends Fe
     public void clear()
     {
         map.clear();
+        uidMap.clear();
     }
 
 
