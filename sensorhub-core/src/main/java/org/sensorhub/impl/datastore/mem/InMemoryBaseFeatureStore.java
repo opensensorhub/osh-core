@@ -61,7 +61,7 @@ public abstract class InMemoryBaseFeatureStore<T extends IFeature, VF extends Fe
     final NavigableMap<FeatureKey, T> map = new ConcurrentSkipListMap<>(new InternalIdComparator());
     final NavigableMap<String, FeatureKey> uidMap = new ConcurrentSkipListMap<>();
     final NavigableMap<BigId, Set<BigId>> parentChildMap = new ConcurrentSkipListMap<>(new BigIdComparator());
-    final Quadtree spatialIndex = new Quadtree();
+    Quadtree spatialIndex = new Quadtree();
     final Bbox allFeaturesBbox = new Bbox();
     final IdProvider<? super T> idProvider;
     final int idScope;
@@ -404,6 +404,7 @@ public abstract class InMemoryBaseFeatureStore<T extends IFeature, VF extends Fe
     {
         map.clear();
         uidMap.clear();
+        this.spatialIndex = new Quadtree();
     }
 
 
