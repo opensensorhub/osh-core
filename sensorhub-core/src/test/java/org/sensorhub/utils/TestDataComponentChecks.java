@@ -20,6 +20,7 @@ import org.vast.data.JSONEncodingImpl;
 import org.vast.data.TextEncodingImpl;
 import org.vast.swe.helper.GeoPosHelper;
 import org.vast.swe.helper.RasterHelper;
+import net.opengis.swe.v20.DataArray;
 import net.opengis.swe.v20.DataComponent;
 import net.opengis.swe.v20.DataType;
 
@@ -111,6 +112,32 @@ public class TestDataComponentChecks
                 .build();
                                 
         assertTrue(DataComponentChecks.checkStructCompatible(rec1, rec2));
+    }
+
+
+    @Test
+    public void testCheckCompatibleVarSizeArraysDifferentCurrentSize()
+    {
+        DataComponent rec1 = createVarSizeRecord();
+        DataComponent rec2 = createVarSizeRecord();
+        rec2.assignNewDataBlock();
+        ((DataArray) rec2.getComponent("img")).updateSize(5);
+
+        assertTrue(DataComponentChecks.checkStructCompatible(rec1, rec2));
+    }
+
+
+    private DataComponent createVarSizeRecord()
+    {
+        return imgHelper.createRecord()
+                .addField("size", imgHelper.createCount()
+                        .id("ARRAY_SIZE")
+                        .build())
+                .addField("img", imgHelper.createArray()
+                        .withVariableSize("ARRAY_SIZE")
+                        .withElement("sample", imgHelper.createQuantity().build())
+                        .build())
+                .build();
     }
 
 
