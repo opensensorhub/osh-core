@@ -14,6 +14,7 @@ package org.sensorhub.impl.service.consys.task;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -95,6 +96,26 @@ public class TestCommandStatusBindingJson
     public void testReadArrayWrongSize() throws Exception
     {
         read("[\"2026-10-01T00:00:00Z\", \"2026-10-01T00:00:05Z\", \"2026-10-01T00:00:06Z\"]");
+    }
+
+
+    @Test
+    public void testReadArrayInvalidBound() throws Exception
+    {
+        for (var json: new String[] {
+            "[\"2026-10-01T00:00:00Z\", \"\"]",
+            "[\"2026-10-01T00:00:00Z/2026-10-01T00:00:05Z\", \"2026-10-01T00:00:06Z\"]" })
+        {
+            try
+            {
+                read(json);
+                fail("Accepted " + json);
+            }
+            catch (ResourceParseException e)
+            {
+                // expected
+            }
+        }
     }
 
 

@@ -96,13 +96,17 @@ public class CommandStatusBindingJson extends ResourceBindingJson<BigId, IComman
                     if (reader.peek() == JsonToken.BEGIN_ARRAY)
                     {
                         reader.beginArray();
-                        var begin = reader.nextString();
-                        var end = reader.nextString();
+                        var begin = parseTimeBound(reader.nextString());
+                        var end = parseTimeBound(reader.nextString());
                         reader.endArray();
-                        if (TimeExtent.SPECIAL_VALUE_NOW.equalsIgnoreCase(begin) && TimeExtent.SPECIAL_VALUE_NOW.equalsIgnoreCase(end))
+                        if (begin.isNow() && end.isNow())
                             te = TimeExtent.now();
+                        else if (begin.isNow())
+                            te = TimeExtent.beginNow(end.begin());
+                        else if (end.isNow())
+                            te = TimeExtent.endNow(begin.begin());
                         else
-                            te = TimeExtent.parse(begin + "/" + end);
+                            te = TimeExtent.period(begin.begin(), end.begin());
                     }
                     else
                         te = TimeExtent.parse(reader.nextString());
@@ -180,6 +184,18 @@ public class CommandStatusBindingJson extends ResourceBindingJson<BigId, IComman
         }
         
         return status.build();
+    }
+
+
+    /*
+     * Parse one bound of an executionTime array: a date-time or "now"
+     */
+    private static TimeExtent parseTimeBound(String text)
+    {
+        var te = TimeExtent.parse(text);
+        if (!te.isInstant())
+            throw new DateTimeParseException("Invalid time bound", text, 0);
+        return te;
     }
 
 
