@@ -128,6 +128,22 @@ public class TestCommands extends AbstractTestApiBase
 
 
     @Test
+    public void testLandingPageLinksToCommands() throws Exception
+    {
+        var home = (JsonObject)sendGetRequestAndParseJson("");
+        var hrefs = new ArrayList<String>();
+        for (var l: home.getAsJsonArray("links"))
+        {
+            var link = l.getAsJsonObject();
+            if (CMD_COLLECTION.equals(link.get("rel").getAsString()))
+                hrefs.add(link.get("href").getAsString());
+        }
+        assertEquals(1, hrefs.size());
+        assertTrue(hrefs.get(0).endsWith("/" + CMD_COLLECTION));
+    }
+
+
+    @Test
     public void testPostOnAllCommandsRejected() throws Exception
     {
         var resp = sendPostRequest(CMD_COLLECTION, new JsonObject());
