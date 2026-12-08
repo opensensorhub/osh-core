@@ -92,7 +92,20 @@ public class CommandStatusBindingJson extends ResourceBindingJson<BigId, IComman
                 }
                 else if ("executionTime".equals(propName))
                 {
-                    var te = TimeExtent.parse(reader.nextString());
+                    TimeExtent te;
+                    if (reader.peek() == JsonToken.BEGIN_ARRAY)
+                    {
+                        reader.beginArray();
+                        var begin = reader.nextString();
+                        var end = reader.nextString();
+                        reader.endArray();
+                        if (TimeExtent.SPECIAL_VALUE_NOW.equalsIgnoreCase(begin) && TimeExtent.SPECIAL_VALUE_NOW.equalsIgnoreCase(end))
+                            te = TimeExtent.now();
+                        else
+                            te = TimeExtent.parse(begin + "/" + end);
+                    }
+                    else
+                        te = TimeExtent.parse(reader.nextString());
                     status.withExecutionTime(te);
                 }
                 else if ("statusCode".equals(propName))
