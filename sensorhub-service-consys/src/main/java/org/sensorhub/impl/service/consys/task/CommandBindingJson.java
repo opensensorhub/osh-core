@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.sensorhub.api.command.CommandData;
 import org.sensorhub.api.command.ICommandData;
@@ -32,6 +33,7 @@ import org.sensorhub.api.datastore.command.ICommandStore;
 import org.sensorhub.impl.service.consys.ResourceParseException;
 import org.sensorhub.impl.service.consys.resource.PropertyFilter;
 import org.sensorhub.impl.service.consys.resource.RequestContext;
+import org.sensorhub.impl.service.consys.resource.ResourceFormat;
 import org.sensorhub.impl.service.consys.resource.ResourceBindingJson;
 import org.sensorhub.impl.service.consys.resource.ResourceLink;
 import org.sensorhub.impl.service.consys.task.CommandHandler.CommandHandlerContextData;
@@ -85,7 +87,7 @@ public class CommandBindingJson extends ResourceBindingJson<BigId, ICommandData>
             if (contextData.csInfo != null)
             {
                 var resultWriter = getSweCommonWriter(contextData.csInfo, writer, ctx.getPropertyFilter());
-                paramsWriters.put(ctx.getParentID(), resultWriter);
+                paramsWriters.put(contextData.streamID, resultWriter);
             }
         }
     }
@@ -206,8 +208,25 @@ public class CommandBindingJson extends ResourceBindingJson<BigId, ICommandData>
         else
             writer.value("Compressed binary result not shown in JSON");
         
+        // links
+        if (showLinks && key != null)
+        {
+            var cmdId = idEncoders.getCommandIdEncoder().encodeID(key);
+            writeLinksAsJson(writer, List.of(getCanonicalLink(cmdId)));
+        }
+        
         writer.endObject();
         writer.flush();
+    }
+    
+    
+    protected ResourceLink getCanonicalLink(String cmdId)
+    {
+        return new ResourceLink.Builder()
+            .rel("canonical")
+            .href("/" + CommandHandler.NAMES[0] + "/" + cmdId)
+            .type(ResourceFormat.JSON.getMimeType())
+            .build();
     }
     
     
