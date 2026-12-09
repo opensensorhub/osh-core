@@ -32,6 +32,7 @@ import com.google.gson.JsonObject;
 public class TestCommands extends AbstractTestApiBase
 {
     static final String SWE_JSON = "?f=application%2Fswe%2Bjson";
+    static final String SWE_CSV = "?f=application%2Fswe%2Bcsv";
 
     TestSystems systemsTest = new TestSystems();
     TestControlStreams controlsTest = new TestControlStreams();
@@ -112,6 +113,10 @@ public class TestCommands extends AbstractTestApiBase
 
             // sub-resources resolve under the canonical path
             sendGetRequestAndCheckStatus(canonicalPath + "/status", 200);
+
+            // SWE Common formats use the schema of the command stream
+            sendGetRequestAndCheckStatus(canonicalPath + SWE_JSON, 200);
+            sendGetRequestAndCheckStatus(canonicalPath + SWE_CSV, 200);
         }
     }
 
