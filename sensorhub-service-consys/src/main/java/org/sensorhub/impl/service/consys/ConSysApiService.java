@@ -298,6 +298,9 @@ public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiService
         var resultHandler = new CommandResultHandler(handlerCtx, threadPool, security.command_permissions);
         cmdHandler.addSubResource(resultHandler);
         
+        // commands at the API root, with their status and result
+        rootHandler.addSubResource(cmdHandler);
+        
         // collections
         var collectionHandler = new CollectionHandler();
         rootHandler.addSubResource(collectionHandler);
