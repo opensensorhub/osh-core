@@ -118,23 +118,13 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
     @Override
     protected ResourceBinding<BigId, ICommandData> getBinding(RequestContext ctx, boolean forReading) throws IOException
     {
-        return getBinding(ctx, forReading, ctx.getParentID());
-    }
-    
-    
-    /*
-     * dsID is the command stream ID. It is the parent ID for nested paths, the stream
-     * of the command for /commands/{id}, and null for the list of all commands.
-     */
-    protected ResourceBinding<BigId, ICommandData> getBinding(RequestContext ctx, boolean forReading, BigId dsID) throws IOException
-    {
         var format = ctx.getFormat();
         
         var contextData = new CommandHandlerContextData();
         ctx.setData(contextData);
         
         // try to fetch command stream since it's needed to configure binding
-        contextData.streamID = dsID;
+        var dsID = ctx.getParentID();
         if (dsID != null)
             contextData.csInfo = db.getCommandStreamStore().get(new CommandStreamKey(dsID));
                 
@@ -144,6 +134,7 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
             Asserts.checkNotNull(contextData.csInfo, ICommandStreamInfo.class);
             
             // create transaction handler here so it can be reused multiple times
+            contextData.streamID = dsID;
             contextData.dsHandler = readOnlyTxHandler.getCommandStreamHandler(dsID);
             if (contextData.dsHandler == null)
                 throw ServiceErrors.notWritable();
@@ -168,24 +159,6 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
             throw ServiceErrors.unsupportedFormat(format);
         
         return new CommandBindingSweCommon(ctx, idEncoders, forReading, dataStore);
-    }
-    
-    
-    /* get the command stream from the command, because /commands/{id} has no parent */
-    @Override
-    protected void getByKey(final RequestContext ctx, BigId key) throws IOException
-    {
-        var cmd = dataStore.get(key);
-        if (cmd == null)
-            throw ServiceErrors.notFound();
-        
-        var queryParams = ctx.getParameterMap();
-        var responseFormat = parseFormat(queryParams);
-        ctx.setFormatOptions(responseFormat, parseSelectArg(queryParams));
-        var binding = getBinding(ctx, false, cmd.getCommandStreamID());
-        
-        ctx.setResponseContentType(responseFormat.getMimeType());
-        binding.serialize(key, cmd, true);
     }
     
     

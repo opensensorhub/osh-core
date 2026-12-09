@@ -112,9 +112,6 @@ public class TestCommands extends AbstractTestApiBase
 
             // sub-resources resolve under the canonical path
             sendGetRequestAndCheckStatus(canonicalPath + "/status", 200);
-
-            // SWE Common format uses the schema of the command stream
-            sendGetRequestAndCheckStatus(canonicalPath + SWE_JSON, 200);
         }
     }
 

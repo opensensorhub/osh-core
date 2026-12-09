@@ -87,7 +87,7 @@ public class CommandBindingJson extends ResourceBindingJson<BigId, ICommandData>
             if (contextData.csInfo != null)
             {
                 var resultWriter = getSweCommonWriter(contextData.csInfo, writer, ctx.getPropertyFilter());
-                paramsWriters.put(contextData.streamID, resultWriter);
+                paramsWriters.put(ctx.getParentID(), resultWriter);
             }
         }
     }
