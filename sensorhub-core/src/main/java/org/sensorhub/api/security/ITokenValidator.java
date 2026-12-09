@@ -27,11 +27,25 @@ public interface ITokenValidator
 {
 
     /**
-     * Verify the token signature and create a new user identity from it when valid.
+     * Checks a bearer token and create a new user identity from it when valid.
      * User ID and roles are extracted from the token.
-     * @param token input token, usually in encoded form
-     * @return the new user identity or null if the token was invalid or expired
+     * @param token the access token, in encoded form
+     * @return the new user identity or null if the token is invalid or refused
      */
-    public IUserInfo validateToken(String token);
+    public default IUserInfo validateToken(String token)
+    {
+        return validateToken(token, null);
+    };
+    
+    
+    
+    /**
+     * Checks a bearer token and create a new user identity from it when valid.
+     * User ID and roles are extracted from the token.
+     * @param token the access token, in encoded form
+     * @param onExpiry the task to run when the token expires, if the token is accepted
+     * @return the new user identity or null if the token is invalid or refused
+     */
+    public IUserInfo validateToken(String token, Runnable onExpiry);
     
 }
