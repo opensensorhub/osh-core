@@ -40,16 +40,16 @@ public interface ISecurityManager extends IAuthorizer
     public void unregisterAuthenticator(Authenticator authenticator);
     
     
+    public void registerTokenValidator(ITokenValidator tokenValidator);
+    
+    
+    public void unregisterTokenValidator(ITokenValidator tokenValidator);
+    
+    
     public void registerUserRegistry(IUserRegistry userRegistry);
     
     
     public void unregisterUserRegistry(IUserRegistry userRegistry);
-    
-    
-    public IUserRegistry getUserRegistry();
-    
-    
-    public IUserInfo getUserInfo(String userID);
     
     
     public void registerAuthorizer(IAuthorizer authorizer);
@@ -65,6 +65,15 @@ public interface ISecurityManager extends IAuthorizer
     
     
     public Authenticator getAuthenticator();
+    
+    
+    public ITokenValidator getTokenValidator();
+    
+    
+    public IUserRegistry getUserRegistry();
+    
+    
+    public IUserInfo getUserInfo(String userID);
     
     
     public IPermission getModulePermissions(String moduleIdString);
