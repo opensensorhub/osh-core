@@ -125,12 +125,11 @@ public abstract class RestApiServlet extends HttpServlet
     }
     
     
-    protected void setCurrentUser(HttpServletRequest req)
+    protected void setCurrentUser(String userId)
     {
-        String userID = ISecurityManager.ANONYMOUS_USER;
-        if (req.getRemoteUser() != null)
-            userID = req.getRemoteUser();
-        securityHandler.setCurrentUser(userID);
+        if (userId == null)
+            userId = ISecurityManager.ANONYMOUS_USER;
+        securityHandler.setCurrentUser(userId);
     }
     
     
@@ -156,12 +155,13 @@ public abstract class RestApiServlet extends HttpServlet
         {
             resp.setContentType(JSON_CONTENT_TYPE);
             var ctx = createContext(req, resp);
+            var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
             CompletableFuture.runAsync(() -> {
                 try
                 {
-                    setCurrentUser(req);
+                    setCurrentUser(userId);
                     rootHandler.doGet(ctx);
                 }
                 catch (InvalidRequestException e)
@@ -208,12 +208,13 @@ public abstract class RestApiServlet extends HttpServlet
         {
             resp.setContentType(JSON_CONTENT_TYPE);
             var ctx = createContext(req, resp);
+            var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
             CompletableFuture.runAsync(() -> {
                 try
                 {
-                    setCurrentUser(req);
+                    setCurrentUser(userId);
                     rootHandler.doPost(ctx);
                     
                     var uriList = ctx.getResourceUris();
@@ -280,12 +281,13 @@ public abstract class RestApiServlet extends HttpServlet
         {
             resp.setContentType(JSON_CONTENT_TYPE);
             var ctx = createContext(req, resp);
+            var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
             CompletableFuture.runAsync(() -> {
                 try
                 {
-                    setCurrentUser(req);
+                    setCurrentUser(userId);
                     rootHandler.doPut(ctx);
                     resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
                 }
@@ -333,12 +335,13 @@ public abstract class RestApiServlet extends HttpServlet
         {
             resp.setContentType(JSON_CONTENT_TYPE);
             var ctx = createContext(req, resp);
+            var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
             CompletableFuture.runAsync(() -> {
                 try
                 {
-                    setCurrentUser(req);
+                    setCurrentUser(userId);
                     rootHandler.doDelete(ctx);
                     resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
                 }
