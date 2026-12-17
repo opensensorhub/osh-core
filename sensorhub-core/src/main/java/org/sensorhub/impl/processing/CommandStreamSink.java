@@ -155,9 +155,9 @@ public class CommandStreamSink extends ExecutableProcessImpl implements ISensorH
             .withSender(getProcessInfo().getUri() + "#" + getInstanceName())
             .build();
         
-        commandHandler.submitCommand(0, cmd).thenAccept(s -> {
-            
-        });
+        commandHandler.submitCommand(
+            CommandStreamTransactionHandler.newCorrelationID(),
+            cmd).thenAccept(s -> {});
     }
 
 
