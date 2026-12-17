@@ -15,10 +15,9 @@ Copyright (C) 2020 Sensia Software LLC. All Rights Reserved.
 package org.sensorhub.impl.service.consys.task;
 
 import java.io.IOException;
-import java.security.SecureRandom;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.ExecutionException;
@@ -27,6 +26,7 @@ import java.util.concurrent.Flow.Subscription;
 import java.util.stream.Collectors;
 import org.sensorhub.api.command.CommandEvent;
 import org.sensorhub.api.command.ICommandData;
+import org.sensorhub.api.command.ICommandStatus;
 import org.sensorhub.api.command.ICommandStreamInfo;
 import org.sensorhub.api.common.BigId;
 import org.sensorhub.api.database.IObsSystemDatabase;
@@ -66,7 +66,6 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
     final IObsSystemDatabase db;
     final SystemDatabaseTransactionHandler readOnlyTxHandler;
     final SystemDatabaseTransactionHandler fullTxHandler;
-    final Random random = new SecureRandom();
     
     
     public static class CommandHandlerContextData
@@ -373,16 +372,29 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
     {
         try
         {
+            // use correlation ID provided by client (e.g. MQTT correlation data)
+            // or generate one if none was provided
             var corrID = ctx.getCorrelationID();
-            while (corrID == 0) // 0 not allowed
-                corrID = random.nextLong();
+            if (corrID == 0)
+                corrID = CommandStreamTransactionHandler.newCorrelationID();
             
             var dsHandler = ((CommandHandlerContextData)ctx.getData()).dsHandler;
             
             if (ctx.getOutputStream() != null)
             {
-                var status = dsHandler.submitCommand(
-                    corrID, cmd, ctx.getRequestTimeout(), TimeUnit.MILLISECONDS).get();
+                CompletableFuture<ICommandStatus> statusFuture;
+                try
+                {
+                    statusFuture = dsHandler.submitCommand(
+                        corrID, cmd, ctx.getRequestTimeout(), TimeUnit.MILLISECONDS);
+                }
+                catch (IllegalArgumentException e)
+                {
+                    // invalid or duplicate correlation ID provided by client
+                    throw ServiceErrors.internalErrorUnchecked(ErrorCode.BAD_REQUEST, e.getMessage());
+                }
+                
+                var status = statusFuture.get();
                 
                 // send http error if it's rejected synchronously
                 if (status.getStatusCode() == CommandStatusCode.REJECTED)
