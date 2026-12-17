@@ -116,16 +116,26 @@ public abstract class AbstractTestApiBase
         ((IModule<?>)db).waitForState(ModuleState.STARTED, TIMEOUT);
         
         // start CS API service
-        ConSysApiServiceConfig swaCfg = new ConSysApiServiceConfig();
-        swaCfg.databaseID = dbCfg.id;
-        swaCfg.endPoint = "/api";
-        swaCfg.name = "ConSys API Service";
-        swaCfg.autoStart = true;
-        service = (ConSysApiService)moduleRegistry.loadModule(swaCfg, TIMEOUT);
-        apiRootUrl = httpServer.getPublicEndpointUrl(swaCfg.endPoint);
+        ConSysApiServiceConfig csApiCfg = new ConSysApiServiceConfig();
+        csApiCfg.databaseID = dbCfg.id;
+        csApiCfg.endPoint = "/api";
+        csApiCfg.name = "ConSys API Service";
+        csApiCfg.autoStart = true;
+        customizeServiceConfig(csApiCfg);
+        service = (ConSysApiService)moduleRegistry.loadModule(csApiCfg, TIMEOUT);
+        apiRootUrl = httpServer.getPublicEndpointUrl(csApiCfg.endPoint);
     }
     
     
+    /**
+     * Override to customize the service configuration before it is started
+     * @param config Service configuration
+     */
+    protected void customizeServiceConfig(ConSysApiServiceConfig config)
+    {
+    }
+
+
     protected String concat(String url, String path)
     {
         if (!url.endsWith("/") && !path.startsWith("/"))

@@ -20,10 +20,12 @@ import static javax.servlet.http.HttpServletResponse.SC_FORBIDDEN;
 import static javax.servlet.http.HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
 import static javax.servlet.http.HttpServletResponse.SC_METHOD_NOT_ALLOWED;
 import static javax.servlet.http.HttpServletResponse.SC_NOT_FOUND;
+import static javax.servlet.http.HttpServletResponse.SC_SERVICE_UNAVAILABLE;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import javax.servlet.AsyncContext;
 import javax.servlet.ServletConfig;
 import javax.servlet.ServletException;
@@ -54,11 +56,13 @@ public abstract class RestApiServlet extends HttpServlet
     static final String INTERNAL_ERROR_MSG = "Internal server error";
     static final String INTERNAL_ERROR_LOG_MSG = INTERNAL_ERROR_MSG + " while processing request " + LOG_REQUEST_MSG;
     static final String ACCESS_DENIED_ERROR_MSG = "Permission denied";
+    static final String TOO_MANY_REQUESTS_ERROR_MSG = "Too many concurrent requests, retry later";
+    static final String RETRY_AFTER_SECONDS = "1";
     static final String JSON_CONTENT_TYPE = "application/json";
 
     protected final RestApiSecurity securityHandler;
     protected final IResourceHandler rootHandler;
-    protected final ScheduledExecutorService threadPool;
+    protected final Executor requestExecutor;
     protected final Logger log;
     protected final String rootUrl;
     protected WebSocketServletFactory wsFactory;
@@ -80,7 +84,12 @@ public abstract class RestApiServlet extends HttpServlet
 
     protected RestApiServlet(RestApiService service, RestApiSecurity securityHandler, IResourceHandler rootHandler, Logger logger)
     {
-        this.threadPool = service.getThreadPool();
+        // each request is processed in its own virtual thread so that handlers can
+        // block cheaply (e.g. waiting for command ACK), up to a max number of
+        // concurrent requests, after which requests are rejected with HTTP 503
+        this.requestExecutor = new BoundedVirtualThreadExecutor(
+            getClass().getSimpleName() + "-", service.getMaxConcurrentRequests());
+
         this.securityHandler = securityHandler;
         this.rootHandler = rootHandler;
         this.log = logger;
@@ -190,7 +199,11 @@ public abstract class RestApiServlet extends HttpServlet
                     clearCurrentUser();
                     aCtx.complete();
                 }
-            }, threadPool);
+            }, requestExecutor);
+        }
+        catch (RejectedExecutionException e)
+        {
+            handleRejectedRequest(req, resp);
         }
         catch (Exception e)
         {
@@ -263,7 +276,11 @@ public abstract class RestApiServlet extends HttpServlet
                     clearCurrentUser();
                     aCtx.complete();
                 }
-            }, threadPool);
+            }, requestExecutor);
+        }
+        catch (RejectedExecutionException e)
+        {
+            handleRejectedRequest(req, resp);
         }
         catch (Exception e)
         {
@@ -317,7 +334,11 @@ public abstract class RestApiServlet extends HttpServlet
                     clearCurrentUser();
                     aCtx.complete();
                 }
-            }, threadPool);
+            }, requestExecutor);
+        }
+        catch (RejectedExecutionException e)
+        {
+            handleRejectedRequest(req, resp);
         }
         catch (Exception e)
         {
@@ -371,7 +392,11 @@ public abstract class RestApiServlet extends HttpServlet
                     clearCurrentUser();
                     aCtx.complete();
                 }
-            }, threadPool);
+            }, requestExecutor);
+        }
+        catch (RejectedExecutionException e)
+        {
+            handleRejectedRequest(req, resp);
         }
         catch (Exception e)
         {
@@ -498,6 +523,19 @@ public abstract class RestApiServlet extends HttpServlet
     }
     
     
+    protected void handleRejectedRequest(HttpServletRequest req, HttpServletResponse resp)
+    {
+        log.debug("Too many concurrent requests, rejecting {} {}", req.getMethod(), req.getRequestURI());
+
+        resp.setHeader("Retry-After", RETRY_AFTER_SECONDS);
+        sendError(SC_SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS_ERROR_MSG, req, resp);
+
+        // request was put in async mode before being rejected by executor
+        if (req.isAsyncStarted())
+            req.getAsyncContext().complete();
+    }
+
+
     protected void handleInvalidRequestException(HttpServletRequest req, HttpServletResponse resp, InvalidRequestException e)
     {
         log.debug("Invalid request ({}): {}", e.getErrorCode(), e.getMessage());

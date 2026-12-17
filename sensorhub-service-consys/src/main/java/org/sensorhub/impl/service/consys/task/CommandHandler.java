@@ -25,7 +25,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow.Subscriber;
 import java.util.concurrent.Flow.Subscription;
 import java.util.stream.Collectors;
-import java.util.concurrent.ScheduledExecutorService;
 import org.sensorhub.api.command.CommandEvent;
 import org.sensorhub.api.command.ICommandData;
 import org.sensorhub.api.command.ICommandStreamInfo;
@@ -67,7 +66,6 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
     final IObsSystemDatabase db;
     final SystemDatabaseTransactionHandler readOnlyTxHandler;
     final SystemDatabaseTransactionHandler fullTxHandler;
-    final ScheduledExecutorService threadPool;
     final Random random = new SecureRandom();
     
     
@@ -80,13 +78,12 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
     }
     
     
-    public CommandHandler(HandlerContext ctx, ScheduledExecutorService threadPool, ResourcePermissions permissions)
+    public CommandHandler(HandlerContext ctx, ResourcePermissions permissions)
     {
         super(ctx.getReadDb().getCommandStore(), ctx.getCommandIdEncoder(), ctx, permissions);
         
         this.eventBus = ctx.getEventBus();
         this.db = ctx.getReadDb();
-        this.threadPool = threadPool;
         
         // I know the doc says otherwise but we need to use the federated DB for command transactions here
         // because we don't write to DB directly but rather send commands to systems that can be in other databases
