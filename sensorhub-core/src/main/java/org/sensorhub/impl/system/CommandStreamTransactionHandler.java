@@ -18,8 +18,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow.Subscriber;
 import java.util.concurrent.Flow.Subscription;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.sensorhub.api.command.CommandStatusEvent;
 import org.sensorhub.api.command.CommandData;
 import org.sensorhub.api.command.CommandEvent;
@@ -257,6 +257,7 @@ public class CommandStreamTransactionHandler implements IEventListener
     public void connectStatusReceiver(long correlationID, Subscriber<ICommandStatus> subscriber)
     {
         Asserts.checkNotNull(subscriber, Subscriber.class);
+        checkCorrelationID(correlationID);
         
         // create filtered subscriber specific for this command
         // subscription will be automatically canceled at the end
@@ -388,7 +389,10 @@ public class CommandStreamTransactionHandler implements IEventListener
     
     
     /**
-     * Submit a command and receive only the first status report via a future
+     * Submit a command and receive only the first status report via a future.
+     * <p>The status is matched to the command using the correlation ID, so it
+     * must be unique among pending commands of the same command stream
+     * (see {@link #newCorrelationID()}).</p>
      * @param correlationID Correlation ID to attach to the command
      * @param cmd The command to submit
      * @param timeOut How long to wait for the first ack/status message before
@@ -396,67 +400,95 @@ public class CommandStreamTransactionHandler implements IEventListener
      * @param unit A TimeUnit determining how to interpret the timeout parameter
      * @return A future that will complete when the initial status report is received
      * (this initial status report contains the ID assigned to the command)
+     * @throws IllegalArgumentException if the correlation ID is 0 or is already
+     * used by another pending command of this command stream
      */
     public CompletableFuture<ICommandStatus> submitCommand(long correlationID, ICommandData cmd, long timeOut, TimeUnit unit)
     {
-        // create a future that will complete when status subscriber
-        // receives the first status message
-        var future = new CompletableFuture<ICommandStatus>() {
-            Subscription subscription;
-            public boolean cancel(boolean interrupt) {
-                subscription.cancel();
-                return super.cancel(interrupt);
-            }
-        };
+        checkCorrelationID(correlationID);
         
-        var subscriber = new Subscriber<ICommandStatus>() {
-            Subscription subscription;
-            
-            @Override
-            public void onSubscribe(Subscription subscription)
-            {
-                this.subscription = subscription;
-                future.subscription = subscription;
-                subscription.request(1);
-            }
-
-            @Override
-            public void onNext(ICommandStatus item)
-            {
-                subscription.cancel();
-                future.complete(item);
-            }
-
-            @Override
-            public void onError(Throwable e)
-            {
-                log.error("Error while listening for status event", e);
-                future.completeExceptionally(e);
-            }
-
-            @Override
-            public void onComplete()
-            {
-            }
-        };
-        
-        if (timeOut != Long.MAX_VALUE)
+        // register future with the dispatcher shared by all commands of this
+        // stream; must be done before the command is published
+        var future = new CompletableFuture<ICommandStatus>();
+        if (!registerAckFuture(correlationID, future))
         {
-            // cancel future and subscription on timeout
-            var delayer = CompletableFuture.delayedExecutor(timeOut, unit);
-            delayer.execute(() -> {
-                if (!future.isDone())
-                {
-                    if (subscriber.subscription != null)
-                        subscriber.subscription.cancel();
-                    future.completeExceptionally(new TimeoutException());
-                }
-            });
+            throw new IllegalArgumentException("Correlation ID " + correlationID +
+                " is already used by another pending command on " + csInfo.getFullName());
         }
         
-        submitCommand(correlationID, cmd, subscriber);
+        if (timeOut != Long.MAX_VALUE)
+            future.orTimeout(timeOut, unit);
+        
+        try
+        {
+            submitCommand(correlationID, cmd, (Subscriber<ICommandStatus>)null);
+        }
+        catch (RuntimeException e)
+        {
+            // also unregisters the future
+            future.completeExceptionally(e);
+            throw e;
+        }
         
         return future;
+    }
+    
+    
+    /*
+     * Register a future to receive the first status of the command with the
+     * given correlation ID.
+     * Returns false if the correlation ID is already used by a pending command.
+     */
+    protected boolean registerAckFuture(long correlationID, CompletableFuture<ICommandStatus> future)
+    {
+        var statusTopic = EventUtils.getCommandStatusTopicID(csInfo);
+
+        // A dispatcher closes itself and is removed from the root handler's map
+        // when it has been idle for a while. This can happen between the moment
+        // we get it from the map and the moment we register with it, in which
+        // case register() returns CLOSED and we must retry with the new
+        // dispatcher created by the next call to getCommandAckDispatcher().
+        // Making the map itself concurrent doesn't prevent this race since it
+        // spans two separate operations (map lookup and registration).
+        while (true)
+        {
+            var dispatcher = rootHandler.getCommandAckDispatcher(statusTopic);
+            switch (dispatcher.register(correlationID, future))
+            {
+                case REGISTERED:
+                    return true;
+                    
+                case DUPLICATE_ID:
+                    return false;
+                    
+                case CLOSED:
+                    // dispatcher was closed concurrently because it was idle,
+                    // retry with a new one
+                    continue;
+            }
+        }
+    }
+    
+    
+    /**
+     * @return A new random correlation ID, suitable for submitting a command
+     * with one of the submitCommand methods that report status
+     */
+    public static long newCorrelationID()
+    {
+        long id;
+        do { id = ThreadLocalRandom.current().nextLong(); }
+        while (id == 0 || id == -1); // reserved values
+        return id;
+    }
+    
+    
+    protected static void checkCorrelationID(long correlationID)
+    {
+        // 0 means no correlation ID, -1 is used for status reports sent after
+        // the first one, so neither can be used to match the first status
+        Asserts.checkArgument(correlationID != 0 && correlationID != -1,
+            "Invalid correlation ID: " + correlationID + " (0 and -1 are reserved)");
     }
     
     

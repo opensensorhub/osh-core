@@ -14,7 +14,9 @@ Copyright (C) 2019 Sensia Software LLC. All Rights Reserved.
 
 package org.sensorhub.impl.system;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.sensorhub.api.common.BigId;
 import org.sensorhub.api.database.IObsSystemDatabase;
@@ -52,6 +54,9 @@ public class SystemDatabaseTransactionHandler
     
     final protected IEventBus eventBus;
     final protected IObsSystemDatabase db;
+    
+    // one command status dispatcher per command stream status topic
+    final protected Map<String, CommandAckDispatcher> cmdAckDispatchers = new ConcurrentHashMap<>();
     
     
     /*
@@ -356,5 +361,19 @@ public class SystemDatabaseTransactionHandler
                     return fk.getInternalID();
                 }
             });
+    }
+    
+    
+    /*
+     * Get the dispatcher used to deliver the first status report of each
+     * command submitted to the command stream with the given status topic.
+     * Dispatchers are shared by all command stream handlers created by this
+     * root handler, and remove themselves from the map when closed.
+     */
+    protected CommandAckDispatcher getCommandAckDispatcher(String statusTopic)
+    {
+        return cmdAckDispatchers.computeIfAbsent(statusTopic, topic ->
+            new CommandAckDispatcher(eventBus, topic, CommandAckDispatcher.DEFAULT_IDLE_TIMEOUT_MS,
+                d -> cmdAckDispatchers.remove(topic, d)));
     }
 }
