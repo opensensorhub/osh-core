@@ -31,6 +31,7 @@ import org.sensorhub.api.security.IAuthorizer;
 import org.sensorhub.api.security.IPermission;
 import org.sensorhub.api.security.IPermissionPath;
 import org.sensorhub.api.security.ISecurityManager;
+import org.sensorhub.api.security.ITokenValidator;
 import org.sensorhub.api.security.IUserInfo;
 import org.sensorhub.api.security.IUserRegistry;
 import org.sensorhub.impl.module.ModuleRegistry;
@@ -42,7 +43,7 @@ import org.vast.util.Asserts;
 
 public class SecurityManagerImpl implements ISecurityManager
 {
-    private static final long TIMEOUT = 10000L;
+    private static final long DEFAULT_TIMEOUT = 10000L;
     private static final Logger log = LoggerFactory.getLogger(SecurityManagerImpl.class);
 
     private static final String REGISTERING_LOG_MSG = "Registering {} module {}";
@@ -51,7 +52,9 @@ public class SecurityManagerImpl implements ISecurityManager
     private static final String CANNOT_UNREGISTER_ERROR = " implementation can only unregister itself";
     
     final ModuleRegistry moduleRegistry;
+    final long timeout;
     final AuthenticatorWrapper authenticator;
+    final TokenValidatorWrapper tokenValidator;
     final AtomicReference<IUserRegistry> userDB;
     final AtomicReference<IAuthorizer> authorizer;
     final Map<String, IPermission> modulePermissions;
@@ -59,8 +62,21 @@ public class SecurityManagerImpl implements ISecurityManager
     
     public SecurityManagerImpl(ISensorHub hub)
     {
+        this(hub, DEFAULT_TIMEOUT);
+    }
+    
+    
+    /**
+     * @param hub Parent hub
+     * @param timeout Maximum time to wait for an Authenticator or Token Validator
+     * implementation to be registered, in milliseconds
+     */
+    public SecurityManagerImpl(ISensorHub hub, long timeout)
+    {
         this.moduleRegistry = hub.getModuleRegistry();
+        this.timeout = timeout;
         this.authenticator = new AuthenticatorWrapper();
+        this.tokenValidator = new TokenValidatorWrapper();
         this.userDB = new AtomicReference<>();
         this.authorizer = new AtomicReference<>();
         this.modulePermissions = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -89,6 +105,24 @@ public class SecurityManagerImpl implements ISecurityManager
         if (!this.authenticator.delegate.compareAndSet(authenticator, null))
             throw new IllegalStateException("An Authenticator" + CANNOT_UNREGISTER_ERROR);
         log.info(UNREGISTERING_LOG_MSG, "Authenticator", authenticator.toString());
+    }
+    
+    
+    @Override
+    public void registerTokenValidator(ITokenValidator tokenValidator)
+    {
+        if (!this.tokenValidator.delegate.compareAndSet(null, tokenValidator))
+            throw new IllegalStateException("A Token Validator" + ALREADY_REGISTERED_ERROR);
+        log.info(REGISTERING_LOG_MSG, "Token Validator", tokenValidator.toString());
+    }
+    
+    
+    @Override
+    public void unregisterTokenValidator(ITokenValidator tokenValidator)
+    {
+        if (!this.tokenValidator.delegate.compareAndSet(tokenValidator, null))
+            throw new IllegalStateException("A Token Validator" + CANNOT_UNREGISTER_ERROR);
+        log.info(UNREGISTERING_LOG_MSG, "Token Validator", tokenValidator.toString());
     }
     
     
@@ -170,12 +204,27 @@ public class SecurityManagerImpl implements ISecurityManager
     {
         try
         {
-            Async.waitForCondition(() -> authenticator.delegate.get() != null, TIMEOUT);
+            Async.waitForCondition(() -> authenticator.delegate.get() != null, timeout);
             return authenticator;
         }
         catch (TimeoutException e)
         {
             throw new IllegalStateException("No Authenticator implementation registered before timeout");
+        }
+    }
+    
+    
+    @Override
+    public ITokenValidator getTokenValidator()
+    {
+        try
+        {
+            Async.waitForCondition(() -> tokenValidator.delegate.get() != null, timeout);
+            return tokenValidator;
+        }
+        catch (TimeoutException e)
+        {
+            throw new IllegalStateException("No Token Validator implementation registered before timeout");
         }
     }
 
@@ -198,7 +247,7 @@ public class SecurityManagerImpl implements ISecurityManager
     
     
     /*
-     * We use a wrapper so we can change the implementation dynamically
+     * Authenticator wrapper so we can change the implementation dynamically
      */
     static class AuthenticatorWrapper implements Authenticator
     {
@@ -210,29 +259,61 @@ public class SecurityManagerImpl implements ISecurityManager
             return delegate.get();
         }
         
+        @Override
         public void setConfiguration(AuthConfiguration configuration)
         {
             get().setConfiguration(configuration);
         }
 
+        @Override
         public String getAuthMethod()
         {
             return get().getAuthMethod();
         }
 
+        @Override
         public void prepareRequest(ServletRequest request)
         {
             get().prepareRequest(request);
         }
 
+        @Override
         public Authentication validateRequest(ServletRequest request, ServletResponse response, boolean mandatory) throws ServerAuthException
         {
             return get().validateRequest(request, response, mandatory);
         }
 
+        @Override
         public boolean secureResponse(ServletRequest request, ServletResponse response, boolean mandatory, User validatedUser) throws ServerAuthException
         {
             return get().secureResponse(request, response, mandatory, validatedUser);
+        }
+    }
+    
+    
+    /*
+     * ITokenValidator wrapper so we can change the implementation dynamically
+     */
+    static class TokenValidatorWrapper implements ITokenValidator
+    {
+        AtomicReference<ITokenValidator> delegate = new AtomicReference<>();
+        
+        protected ITokenValidator get()
+        {
+            Asserts.checkState(delegate.get() != null, "No Token Validator implementation registered");
+            return delegate.get();
+        }
+
+        @Override
+        public IUserInfo validateToken(String token)
+        {
+            return get().validateToken(token);
+        }
+
+        @Override
+        public IUserInfo validateToken(String token, Runnable onExpiry)
+        {
+            return get().validateToken(token, onExpiry);
         }
     }
 

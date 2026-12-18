@@ -69,7 +69,7 @@ import com.google.common.collect.ImmutableSet;
 public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiServiceConfig> implements RestApiService, IServiceModule<ConSysApiServiceConfig>, IEventListener
 {
     protected ConSysApiServlet servlet;
-    ScheduledExecutorService threadPool;
+    ScheduledExecutorService scheduler;
     
     static final Set<String> CONF_CLASSES = ImmutableSet.of(
         "http://www.opengis.net/spec/ogcapi-common-1/1.0/conf/core",
@@ -156,10 +156,10 @@ public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiService
         // init security
         this.securityHandler = new ConSysApiSecurity(this, readDb, config.security.enableAccessControl);
         
-        // init thread pool
-        threadPool = Executors.newScheduledThreadPool(
+        // init scheduler thread pool
+        scheduler = Executors.newScheduledThreadPool(
             config.threadPoolSize <= 0 ? Runtime.getRuntime().availableProcessors() : config.threadPoolSize,
-            new NamedThreadFactory("CSApi-Pool"));
+            new NamedThreadFactory("CSAPI-Scheduler"));
 
         // init timeout monitor
         //timeOutMonitor = new TimeOutMonitor();
@@ -266,7 +266,7 @@ public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiService
         dataStreamHandler.addSubResource(dataSchemaHandler);
         
         // observations
-        var obsHandler = new ObsHandler(handlerCtx, threadPool, security.obs_permissions, customFormats);
+        var obsHandler = new ObsHandler(handlerCtx, scheduler, security.obs_permissions, customFormats);
         rootHandler.addSubResource(obsHandler);
         dataStreamHandler.addSubResource(obsHandler);
         foiHandler.addSubResource(obsHandler);
@@ -286,16 +286,16 @@ public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiService
         cmdStreamHandler.addSubResource(cmdSchemaHandler);
         
         // commands
-        var cmdHandler = new CommandHandler(handlerCtx, threadPool, security.command_permissions);
+        var cmdHandler = new CommandHandler(handlerCtx, security.command_permissions);
         cmdStreamHandler.addSubResource(cmdHandler);
         
         // command status
-        var statusHandler = new CommandStatusHandler(handlerCtx, threadPool, security.command_permissions);
+        var statusHandler = new CommandStatusHandler(handlerCtx, security.command_permissions);
         cmdHandler.addSubResource(statusHandler);
         cmdStreamHandler.addSubResource(statusHandler);
         
         // command result
-        var resultHandler = new CommandResultHandler(handlerCtx, threadPool, security.command_permissions);
+        var resultHandler = new CommandResultHandler(handlerCtx, security.command_permissions);
         cmdHandler.addSubResource(resultHandler);
         
         // collections
@@ -328,9 +328,9 @@ public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiService
         // undeploy servlet
         undeploy();
         
-        // stop thread pool
-        if (threadPool != null)
-            threadPool.shutdown();
+        // stop scheduler thread pool
+        if (scheduler != null)
+            scheduler.shutdown();
     }
 
 
@@ -358,9 +358,18 @@ public class ConSysApiService extends AbstractHttpServiceModule<ConSysApiService
     }
 
 
+    @Deprecated
     public ScheduledExecutorService getThreadPool()
     {
-        return threadPool;
+        return scheduler;
+    }
+
+
+    @Override
+    public int getMaxConcurrentRequests()
+    {
+        return config.maxConcurrentRequests > 0 ?
+            config.maxConcurrentRequests : DEFAULT_MAX_CONCURRENT_REQUESTS;
     }
     
     

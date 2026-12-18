@@ -19,9 +19,22 @@ import java.util.concurrent.ScheduledExecutorService;
 
 public interface RestApiService
 {
+    public static final int DEFAULT_MAX_CONCURRENT_REQUESTS = 1000;
+
 
     public String getPublicEndpointUrl();
     
     
+    @Deprecated
     public ScheduledExecutorService getThreadPool();
+
+
+    /**
+     * @return The maximum number of requests processed concurrently.
+     * Requests received when this limit is reached are rejected with HTTP 503.
+     */
+    public default int getMaxConcurrentRequests()
+    {
+        return DEFAULT_MAX_CONCURRENT_REQUESTS;
+    }
 }

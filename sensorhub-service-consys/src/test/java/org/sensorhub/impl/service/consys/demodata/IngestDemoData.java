@@ -22,17 +22,17 @@ public class IngestDemoData
     
     public static void main(String[] args) throws IOException
     {
-//        PhilipsHue.addResources();
-//        Davis.addResources();
+        PhilipsHue.addResources();
+        Davis.addResources();
         Dahua.addResources();
-//        MavicPro.addResources();
-//        Saildrone.addResources();
-//        SpotSat.addResources();
-//        Pleiades.addResources();
-//        Nexrad.addResources();
-//        GfsModel.addResources();
-//        LaserTech.addResources();
-//        Humans.addResources();
-//        MaritimeAis.addResources();
+        MavicPro.addResources();
+        Saildrone.addResources();
+        SpotSat.addResources();
+        Pleiades.addResources();
+        Nexrad.addResources();
+        GfsModel.addResources();
+        LaserTech.addResources();
+        Humans.addResources();
+        MaritimeAis.addResources();
     }
 }

@@ -171,7 +171,7 @@ public class SystemTaskingConnector implements ISPSConnector
         if (waitForStatus)
         {
             return txnHandler.submitCommand(
-                random.nextLong(), cmd, DEFAULT_SUBMIT_TIMEOUT, TimeUnit.MILLISECONDS);
+                CommandStreamTransactionHandler.newCorrelationID(), cmd, DEFAULT_SUBMIT_TIMEOUT, TimeUnit.MILLISECONDS);
         }
         else
         {

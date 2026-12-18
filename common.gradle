@@ -1,6 +1,6 @@
 import java.nio.file.*;
 
-ext.oshCoreVersion = '2.0.6'
+ext.oshCoreVersion = '2.1.0'
 
 
 buildscript {
@@ -35,8 +35,8 @@ allprojects {
   
   afterEvaluate { project ->
     if (project.hasProperty('sourceCompatibility')) {
-      project.sourceCompatibility = 17
-      project.targetCompatibility = 17
+      project.sourceCompatibility = 21
+      project.targetCompatibility = 21
     }
   }
 }

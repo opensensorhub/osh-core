@@ -14,6 +14,9 @@ dependencies {
 
 test {
   exclude 'org/sensorhub/impl/service/consys/client/*'
+
+  // forward load test parameters, e.g. -Dloadtest.numCommands=10000 -Dloadtest.stress=true
+  systemProperties System.getProperties().findAll { it.key.toString().startsWith('loadtest.') }
 }
 
 // add info to OSGI manifest

@@ -16,7 +16,6 @@ package org.sensorhub.impl.service.consys.task;
 
 import java.io.IOException;
 import java.util.Map;
-import java.util.concurrent.ScheduledExecutorService;
 import org.sensorhub.api.command.ICommandStatus;
 import org.sensorhub.api.command.ICommandStreamInfo;
 import org.sensorhub.api.common.BigId;
@@ -48,17 +47,15 @@ public class CommandResultHandler extends BaseResourceHandler<BigId, ICommandSta
     final IEventBus eventBus;
     final IObsSystemDatabase db;
     final SystemDatabaseTransactionHandler transactionHandler;
-    final ScheduledExecutorService threadPool;
     
     
-    public CommandResultHandler(HandlerContext ctx, ScheduledExecutorService threadPool, ResourcePermissions permissions)
+    public CommandResultHandler(HandlerContext ctx, ResourcePermissions permissions)
     {
         super(ctx.getReadDb().getCommandStatusStore(), ctx.getCommandIdEncoder(), ctx, permissions);
         
         this.eventBus = ctx.getEventBus();
         this.db = ctx.getReadDb();
         this.transactionHandler = new SystemDatabaseTransactionHandler(eventBus, ctx.getWriteDb());
-        this.threadPool = threadPool;
     }
     
     

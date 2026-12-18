@@ -30,6 +30,7 @@ import org.sensorhub.api.security.IAuthorizer;
 import org.sensorhub.api.security.IPermission;
 import org.sensorhub.api.security.IPermissionPath;
 import org.sensorhub.api.security.ISecurityManager;
+import org.sensorhub.api.security.ITokenValidator;
 import org.sensorhub.api.security.IUserInfo;
 import org.sensorhub.api.security.IUserRegistry;
 import org.eclipse.jetty.security.Authenticator;
@@ -213,6 +214,8 @@ public class TestOshLoginService
         @Override public boolean isAuthorized(IUserInfo user, IPermissionPath request) { return true; }
         @Override public void registerAuthenticator(Authenticator a) { throw new UnsupportedOperationException(); }
         @Override public void unregisterAuthenticator(Authenticator a) { throw new UnsupportedOperationException(); }
+        @Override public void registerTokenValidator(ITokenValidator tokenValidator) { throw new UnsupportedOperationException(); }
+        @Override public void unregisterTokenValidator(ITokenValidator tokenValidator) { throw new UnsupportedOperationException(); }
         @Override public void registerUserRegistry(IUserRegistry r) { throw new UnsupportedOperationException(); }
         @Override public void unregisterUserRegistry(IUserRegistry r) { throw new UnsupportedOperationException(); }
         @Override public IUserRegistry getUserRegistry() { throw new UnsupportedOperationException(); }
@@ -221,6 +224,7 @@ public class TestOshLoginService
         @Override public void registerModulePermissions(IPermission p) { throw new UnsupportedOperationException(); }
         @Override public void unregisterModulePermissions(IPermission p) { throw new UnsupportedOperationException(); }
         @Override public Authenticator getAuthenticator() { throw new UnsupportedOperationException(); }
+        @Override public ITokenValidator getTokenValidator() { throw new UnsupportedOperationException(); }
         @Override public IPermission getModulePermissions(String moduleIdString) { throw new UnsupportedOperationException(); }
         @Override public Collection<IPermission> getAllModulePermissions() { throw new UnsupportedOperationException(); }
     }

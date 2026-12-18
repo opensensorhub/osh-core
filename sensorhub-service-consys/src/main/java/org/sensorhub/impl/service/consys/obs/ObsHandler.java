@@ -67,7 +67,7 @@ public class ObsHandler extends BaseResourceHandler<BigId, IObsData, ObsFilter, 
     final IEventBus eventBus;
     final IObsSystemDatabase db;
     final SystemDatabaseTransactionHandler transactionHandler;
-    final ScheduledExecutorService threadPool;
+    final ScheduledExecutorService scheduler;
     final Map<String, CustomObsFormat> customFormats;
     
     
@@ -80,14 +80,14 @@ public class ObsHandler extends BaseResourceHandler<BigId, IObsData, ObsFilter, 
     }
     
     
-    public ObsHandler(HandlerContext ctx, ScheduledExecutorService threadPool, ResourcePermissions permissions, Map<String, CustomObsFormat> customFormats)
+    public ObsHandler(HandlerContext ctx, ScheduledExecutorService scheduler, ResourcePermissions permissions, Map<String, CustomObsFormat> customFormats)
     {
         super(ctx.getReadDb().getObservationStore(), ctx.getObsIdEncoder(), ctx, permissions);
         
         this.eventBus = ctx.getEventBus();
         this.db = ctx;
         this.transactionHandler = new SystemDatabaseTransactionHandler(eventBus, ctx.getWriteDb());
-        this.threadPool = threadPool;
+        this.scheduler = scheduler;
         this.customFormats = Asserts.checkNotNull(customFormats);
     }
     
@@ -401,7 +401,7 @@ public class ObsHandler extends BaseResourceHandler<BigId, IObsData, ObsFilter, 
         });
         
         ctx.getLogger().debug("Starting obs replay stream #{}", System.identityHashCode(streamHandler));
-        future.set(threadPool.scheduleWithFixedDelay(() -> {
+        future.set(scheduler.scheduleWithFixedDelay(() -> {
             
             try
             {

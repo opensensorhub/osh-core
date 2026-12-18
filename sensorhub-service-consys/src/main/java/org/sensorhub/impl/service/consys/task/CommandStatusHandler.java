@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.concurrent.Flow.Subscriber;
 import java.util.concurrent.Flow.Subscription;
-import java.util.concurrent.ScheduledExecutorService;
 import org.sensorhub.api.command.CommandStatusEvent;
 import org.sensorhub.api.command.ICommandStatus;
 import org.sensorhub.api.command.ICommandStatus.CommandStatusCode;
@@ -58,7 +57,6 @@ public class CommandStatusHandler extends BaseResourceHandler<BigId, ICommandSta
     final IEventBus eventBus;
     final IObsSystemDatabase db;
     final SystemDatabaseTransactionHandler transactionHandler;
-    final ScheduledExecutorService threadPool;
     
     
     public static class CommandStatusHandlerContextData
@@ -70,14 +68,13 @@ public class CommandStatusHandler extends BaseResourceHandler<BigId, ICommandSta
     }
     
     
-    public CommandStatusHandler(HandlerContext ctx, ScheduledExecutorService threadPool, ResourcePermissions permissions)
+    public CommandStatusHandler(HandlerContext ctx, ResourcePermissions permissions)
     {
         super(ctx.getReadDb().getCommandStatusStore(), ctx.getCommandIdEncoder(), ctx, permissions);
         
         this.eventBus = ctx.getEventBus();
         this.db = ctx.getReadDb();
         this.transactionHandler = new SystemDatabaseTransactionHandler(eventBus, ctx.getWriteDb());
-        this.threadPool = threadPool;
     }
     
     

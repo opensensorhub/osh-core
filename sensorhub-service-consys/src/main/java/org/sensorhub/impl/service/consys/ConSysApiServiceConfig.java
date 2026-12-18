@@ -79,9 +79,15 @@ public class ConSysApiServiceConfig extends OGCServiceConfig
     public List<String> uriPrefixMap = new ArrayList<>();
 
 
-    @DisplayInfo(label="Thread Pool Size", desc="Number of threads used by the service to handle incoming requests. " +
+    @DisplayInfo(label="Thread Pool Size", desc="Number of threads used by the service for background tasks (e.g. scheduled streaming). " +
             "When this value is <= 0, the size of the thread pool will be equal to the available number of CPU processors.")
     public int threadPoolSize = 0;
+
+
+    @DisplayInfo(label="Max Concurrent Requests", desc="Maximum number of requests processed concurrently. " +
+            "Requests received when this limit is reached are rejected with HTTP 503 (Service Unavailable). " +
+            "When this value is <= 0, the default value of " + RestApiService.DEFAULT_MAX_CONCURRENT_REQUESTS + " is used.")
+    public int maxConcurrentRequests = RestApiService.DEFAULT_MAX_CONCURRENT_REQUESTS;
 
 
     public ConSysApiServiceConfig()
