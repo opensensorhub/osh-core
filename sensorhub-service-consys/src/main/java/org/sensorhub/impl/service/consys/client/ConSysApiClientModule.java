@@ -7,6 +7,7 @@ import org.sensorhub.api.common.BigId;
 import org.sensorhub.api.common.SensorHubException;
 import org.sensorhub.api.data.*;
 import org.sensorhub.api.database.IObsSystemDatabase;
+import org.sensorhub.api.datastore.deployment.DeploymentFilter;
 import org.sensorhub.api.datastore.feature.FeatureKey;
 import org.sensorhub.api.datastore.feature.FoiFilter;
 import org.sensorhub.api.datastore.obs.DataStreamFilter;
@@ -21,6 +22,7 @@ import org.sensorhub.api.system.SystemEnabledEvent;
 import org.sensorhub.api.system.SystemRemovedEvent;
 import org.sensorhub.api.system.SystemDisabledEvent;
 import org.sensorhub.api.system.SystemEvent;
+import org.sensorhub.api.system.IDeploymentWithDesc;
 import org.sensorhub.impl.module.AbstractModule;
 import org.sensorhub.impl.security.ClientAuth;
 import org.sensorhub.impl.service.consys.resource.ResourceFormat;
@@ -52,6 +54,7 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
         private Flow.Subscription subscription;
         private ISystemWithDesc system;
     }
+
 
     public static class StreamInfo
     {
@@ -128,6 +131,18 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
                     var systemRegInfo = registerSystem(entry.getKey().getInternalID(), entry.getValue());
                     checkSubSystems(systemRegInfo);
                     registerSystemDataStreams(systemRegInfo);
+                });
+
+        dataBaseView.getDeploymentStore().selectEntries(
+                        new DeploymentFilter.Builder()
+                                .withCurrentVersion()
+                                .withNoParent()
+                                .build()
+                )
+                .forEach(entry -> {
+                    var remoteId = registerDeployment(entry.getKey().getInternalID(), entry.getValue());
+                    if (remoteId != null)
+                        checkSubDeployments(entry.getKey().getInternalID(), remoteId);
                 });
 
         dataBaseView.getFoiStore().selectEntries(
@@ -207,6 +222,24 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
         return null;
     }
 
+    private String tryUpdateDeployment(IDeploymentWithDesc deployment)
+    {
+        try {
+            var oldDeployment = client.getDeploymentByUid(deployment.getUniqueIdentifier(), ResourceFormat.JSON).get();
+            if (oldDeployment != null) {
+                var deploymentID = oldDeployment.getId();
+                var responseCode = client.updateDeployment(deploymentID, deployment).get();
+                if (responseCode != HttpURLConnection.HTTP_NO_CONTENT)
+                    throw new ClientException("Failed to update resource: " +
+                            apiEndpointUrl + ConSysApiClient.DEPLOYMENTS_COLLECTION + "/" + deploymentID);
+                return deploymentID;
+            }
+        } catch (ExecutionException | InterruptedException | ClientException e) {
+            throw new RuntimeException(e);
+        }
+        return null;
+    }
+
     private String tryUpdateSamplingFeature(IFeature feature)
     {
         try {
@@ -257,6 +290,43 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
             return registerSystemInfo(systemID, systemInternalID, system);
         } catch (InterruptedException | ExecutionException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    protected String registerDeployment(BigId deploymentInternalID, IDeploymentWithDesc deployment) {
+        try {
+            String deploymentID = tryUpdateDeployment(deployment);
+            if(deploymentID == null)
+                deploymentID = client.addDeployment(deployment).get();
+            return deploymentID;
+        } catch (InterruptedException | ExecutionException e) {
+            getLogger().error("Error registering deployment {}", deployment.getUniqueIdentifier(), e);
+            return null;
+        }
+    }
+
+    protected void checkSubDeployments(BigId parentInternalID, String parentRemoteID) {
+        dataBaseView.getDeploymentStore().selectEntries(
+                new DeploymentFilter.Builder()
+                        .withParents(parentInternalID)
+                        .withCurrentVersion()
+                        .build())
+                .forEach(entry -> {
+                    var remoteId = registerSubDeployment(parentRemoteID, entry.getValue());
+                    if (remoteId != null)
+                        checkSubDeployments(entry.getKey().getInternalID(), remoteId);
+                });
+    }
+
+    protected String registerSubDeployment(String parentDeploymentID, IDeploymentWithDesc deployment) {
+        try {
+            String deploymentID = tryUpdateDeployment(deployment);
+            if(deploymentID == null)
+                deploymentID = client.addSubDeployment(parentDeploymentID, deployment).get();
+            return deploymentID;
+        } catch (InterruptedException | ExecutionException e) {
+            getLogger().error("Error registering subdeployment {}", deployment.getUniqueIdentifier(), e);
+            return null;
         }
     }
 
