@@ -1,6 +1,6 @@
 import java.nio.file.*;
 
-ext.oshCoreVersion = '2.1.0'
+ext.oshCoreVersion = '2.1.1'
 
 
 buildscript {

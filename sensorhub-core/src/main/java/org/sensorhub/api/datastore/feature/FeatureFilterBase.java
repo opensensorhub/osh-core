@@ -18,7 +18,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.SortedSet;
 import org.sensorhub.api.datastore.EmptyFilterIntersection;
 import org.sensorhub.api.datastore.SpatialFilter;
@@ -131,7 +130,7 @@ public abstract class FeatureFilterBase<T extends IFeature> extends ResourceFilt
         if (!prefixList.isEmpty())
             this.uidPrefixes = ImmutableSortedSet.copyOf(prefixList);
         else
-            this.uidPrefixes = Collections.emptySortedSet();
+            this.uidPrefixes = ImmutableSortedSet.of();
     }
     
     

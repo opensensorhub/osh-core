@@ -70,6 +70,37 @@ public class ConfigCloner extends Cloner
     }
     
     
+    /*
+     * JDK immutable collection implementations are private classes of java.util
+     * that the cloner cannot introspect on Java 17+ unless java.util is opened
+     * (it fails with InaccessibleObjectException), so we share these instances
+     * between the original and the clone instead of deep cloning them.
+     * This covers:
+     *  - Collections.emptyXXX(), Collections.singletonXXX()
+     *  - List.of(), Set.of(), Map.of(), Collectors.toUnmodifiableXXX(), Stream.toList()
+     *  - Collections.unmodifiableXXX() wrappers. Note that these are views, so the
+     *    clone will see changes made to the wrapped collection through another reference.
+     */
+    @Override
+    protected boolean considerImmutable(Class<?> clz)
+    {
+        String className = clz.getName();
+
+        if (className.startsWith("java.util.ImmutableCollections$"))
+            return true;
+
+        if (className.startsWith("java.util.Collections$"))
+        {
+            String simpleName = className.substring(className.lastIndexOf('$') + 1);
+            return simpleName.startsWith("Empty") ||
+                   simpleName.startsWith("Singleton") ||
+                   simpleName.startsWith("Unmodifiable");
+        }
+
+        return false;
+    }
+
+
     @Override
     public <T> T deepClone(T o)
     {
