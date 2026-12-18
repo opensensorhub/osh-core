@@ -67,6 +67,7 @@ class CommandAckDispatcher
     Subscription subscription;
     boolean closed;
     long lastActivityTime;
+    boolean closeCheckScheduled;
 
 
     /**
@@ -152,26 +153,46 @@ class CommandAckDispatcher
         synchronized (this)
         {
             lastActivityTime = System.currentTimeMillis();
-        }
 
-        // schedule check to close subscription if idle
-        if (pending.isEmpty())
-        {
-            CompletableFuture.delayedExecutor(idleTimeoutMs, TimeUnit.MILLISECONDS)
-                .execute(this::closeIfIdle);
+            // schedule a check to close the subscription if idle, unless one
+            // is already scheduled (it will see the new activity time)
+            if (pending.isEmpty() && !closeCheckScheduled)
+            {
+                closeCheckScheduled = true;
+                scheduleCloseCheck(idleTimeoutMs);
+            }
         }
+    }
+
+
+    // must be called while holding the lock
+    protected void scheduleCloseCheck(long delayMs)
+    {
+        CompletableFuture.delayedExecutor(delayMs, TimeUnit.MILLISECONDS)
+            .execute(this::closeIfIdle);
     }
 
 
     protected synchronized void closeIfIdle()
     {
         if (closed || !pending.isEmpty())
+        {
+            // the next unregister() that empties the map schedules a new check
+            closeCheckScheduled = false;
             return;
+        }
 
-        // keep subscription if there was activity during the idle period
-        if (System.currentTimeMillis() - lastActivityTime < idleTimeoutMs)
+        // activity during the idle period: check again when the period is up
+        // instead of dropping the check, so the subscription is still closed
+        // if no other command arrives
+        long idleTime = System.currentTimeMillis() - lastActivityTime;
+        if (idleTime < idleTimeoutMs)
+        {
+            scheduleCloseCheck(idleTimeoutMs - idleTime);
             return;
+        }
 
+        closeCheckScheduled = false;
         closed = true;
         if (subscription != null)
             subscription.cancel();
