@@ -24,6 +24,7 @@ import org.sensorhub.impl.service.consys.procedure.ProcedureHandler;
 import org.sensorhub.impl.service.consys.resource.RequestContext;
 import org.sensorhub.impl.service.consys.resource.ResourceBindingHtml;
 import org.sensorhub.impl.service.consys.system.SystemHandler;
+import org.sensorhub.impl.service.consys.task.CommandHandler;
 import com.google.common.base.Strings;
 import j2html.tags.ContainerTag;
 import j2html.tags.DomContent;
@@ -86,7 +87,8 @@ public class HomePageHtml extends ResourceBindingHtml<Long, ConSysApiServiceConf
             p(a("System deployments").withHref(ctx.getApiRootURL() + "/" + DeploymentHandler.NAMES[0])),
             p(a("Sampling features").withHref(ctx.getApiRootURL() + "/" + FoiHandler.NAMES[0])),
             p(a("Datastreams").withHref(ctx.getApiRootURL() + "/" + DataStreamHandler.NAMES[0])),
-            p(a("Observations").withHref(ctx.getApiRootURL() + "/" + ObsHandler.NAMES[0]))
+            p(a("Observations").withHref(ctx.getApiRootURL() + "/" + ObsHandler.NAMES[0])),
+            p(a("Commands").withHref(ctx.getApiRootURL() + "/" + CommandHandler.NAMES[0]))
         );
         
         writeFooter();

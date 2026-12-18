@@ -149,8 +149,12 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
         // select binding depending on format
         if (format.isOneOf(ResourceFormat.AUTO, ResourceFormat.JSON))
             return new CommandBindingJson(ctx, idEncoders, forReading, dataStore);
-        else
-            return new CommandBindingSweCommon(ctx, idEncoders, forReading, dataStore);
+        
+        // SWE Common formats need the schema of a single command stream
+        if (contextData.csInfo == null)
+            throw ServiceErrors.unsupportedFormat(format);
+        
+        return new CommandBindingSweCommon(ctx, idEncoders, forReading, dataStore);
     }
     
     

@@ -26,6 +26,7 @@ import org.sensorhub.impl.service.consys.resource.RequestContext;
 import org.sensorhub.impl.service.consys.resource.ResourceBindingJson;
 import org.sensorhub.impl.service.consys.resource.ResourceLink;
 import org.sensorhub.impl.service.consys.system.SystemHandler;
+import org.sensorhub.impl.service.consys.task.CommandHandler;
 import org.vast.util.ResponsibleParty;
 import com.google.common.base.Strings;
 import com.google.gson.stream.JsonReader;
@@ -137,7 +138,14 @@ public class HomePageJson extends ResourceBindingJson<Long, ConSysApiServiceConf
         writer.name("href").value(ctx.getApiRootURL() + "/" + ObsHandler.NAMES[0]);
         writer.name("type").value("application/json");
         writer.endObject();
-        
+
+        writer.beginObject();
+        writer.name("rel").value("commands");
+        writer.name("title").value("Commands received by this server");
+        writer.name("href").value(ctx.getApiRootURL() + "/" + CommandHandler.NAMES[0]);
+        writer.name("type").value("application/json");
+        writer.endObject();
+
         writer.endArray();
         writer.endObject();
         writer.flush();
