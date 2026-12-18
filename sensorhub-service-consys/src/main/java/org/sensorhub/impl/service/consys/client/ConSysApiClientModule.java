@@ -7,6 +7,7 @@ import org.sensorhub.api.common.BigId;
 import org.sensorhub.api.common.SensorHubException;
 import org.sensorhub.api.data.*;
 import org.sensorhub.api.database.IObsSystemDatabase;
+import org.sensorhub.api.datastore.deployment.DeploymentFilter;
 import org.sensorhub.api.datastore.feature.FeatureKey;
 import org.sensorhub.api.datastore.feature.FoiFilter;
 import org.sensorhub.api.datastore.obs.DataStreamFilter;
@@ -42,7 +43,6 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
     String apiEndpointUrl;
     ConSysApiClient client;
     Map<String, SystemRegInfo> registeredSystems;
-    Map<BigId, DeploymentRegInfo> registeredDeployments;
     Map<BigId, String> registeredFeatureIDs;
     NavigableMap<String, StreamInfo> dataStreams;
     Flow.Subscription registrySubscription;
@@ -55,12 +55,6 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
         private ISystemWithDesc system;
     }
 
-    public static class DeploymentRegInfo
-    {
-        private String deploymentID;
-        private BigId internalID;
-        private IDeploymentWithDesc deployment;
-    }
 
     public static class StreamInfo
     {
@@ -75,7 +69,6 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
     public ConSysApiClientModule()
     {
         this.registeredSystems = new ConcurrentHashMap<>();
-        this.registeredDeployments = new ConcurrentHashMap<>();
         this.registeredFeatureIDs = new ConcurrentHashMap<>();
         this.dataStreams = new ConcurrentSkipListMap<>();
     }
@@ -141,8 +134,13 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
                 });
 
         dataBaseView.getDeploymentStore().selectEntries(
-                        dataBaseView.getDeploymentStore().selectAllFilter())
-                .forEach(entry -> registerDeployment(entry.getKey().getInternalID(), entry.getValue()));
+                        new DeploymentFilter.Builder()
+                                .withCurrentVersion()
+                                .build()
+                )
+                .forEach(entry -> {
+                    registerDeployment(entry.getKey().getInternalID(), entry.getValue());
+                });
 
         dataBaseView.getFoiStore().selectEntries(
                 dataBaseView.getFoiStore().selectAllFilter())
@@ -292,15 +290,15 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
         }
     }
 
-    protected DeploymentRegInfo registerDeployment(BigId deploymentInternalID, IDeploymentWithDesc deployment) {
+    protected String registerDeployment(BigId deploymentInternalID, IDeploymentWithDesc deployment) {
         try {
             String deploymentID = tryUpdateDeployment(deployment);
             if(deploymentID == null)
                 deploymentID = client.addDeployment(deployment).get();
-
-            return registerDeploymentInfo(deploymentID, deploymentInternalID, deployment);
+            return deploymentID;
         } catch (InterruptedException | ExecutionException e) {
-            throw new RuntimeException(e);
+            getLogger().error("Error registering deployment {}", deployment.getUniqueIdentifier(), e);
+            return null;
         }
     }
 
@@ -354,16 +352,6 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
 
         registeredSystems.put(system.getUniqueIdentifier(), systemRegInfo);
         return systemRegInfo;
-    }
-
-    private DeploymentRegInfo registerDeploymentInfo(String deploymentID, BigId deploymentInternalID, IDeploymentWithDesc deployment) {
-        DeploymentRegInfo deploymentRegInfo = new DeploymentRegInfo();
-        deploymentRegInfo.deploymentID = deploymentID;
-        deploymentRegInfo.internalID = deploymentInternalID;
-        deploymentRegInfo.deployment = deployment;
-
-        registeredDeployments.put(deploymentInternalID, deploymentRegInfo);
-        return deploymentRegInfo;
     }
 
     protected List<StreamInfo> registerSystemDataStreams(SystemRegInfo system)

@@ -49,7 +49,7 @@ public class TestClientDeployments extends TestClientBase
         var result = ConSysApiClient
                 .newBuilder(apiRootUrl)
                 .build()
-                .getDeploymentById(id, ResourceFormat.SML_JSON).get();
+                .getDeploymentById(id, ResourceFormat.JSON).get();
 
         assertEquals(id, result.getId());
         assertEquals(deployment.getUniqueIdentifier(), result.getUniqueIdentifier());
@@ -65,7 +65,7 @@ public class TestClientDeployments extends TestClientBase
         var r = ConSysApiClient
                 .newBuilder(apiRootUrl)
                 .build()
-                .getDeploymentByUid(deployment.getUniqueIdentifier(), ResourceFormat.SML_JSON).get();
+                .getDeploymentByUid(deployment.getUniqueIdentifier(), ResourceFormat.JSON).get();
 
         assertEquals(id, r.getId());
         assertEquals(deployment.getUniqueIdentifier(), r.getUniqueIdentifier());
@@ -94,7 +94,7 @@ public class TestClientDeployments extends TestClientBase
         var result = ConSysApiClient
                 .newBuilder(apiRootUrl)
                 .build()
-                .getDeploymentById(id, ResourceFormat.SML_JSON).get();
+                .getDeploymentById(id, ResourceFormat.JSON).get();
 
         assertEquals(id, result.getId());
         assertEquals(updated.getUniqueIdentifier(), result.getUniqueIdentifier());
