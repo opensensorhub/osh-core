@@ -114,6 +114,7 @@ public class ConSysApiClient
     static final String PROCEDURES_COLLECTION = "procedures";
     static final String SYSTEMS_COLLECTION = "systems";
     static final String DEPLOYMENTS_COLLECTION = "deployments";
+    static final String SUBDEPLOYMENTS_COLLECTION = "subdeployments";
     static final String DATASTREAMS_COLLECTION = "datastreams";
     static final String OBSERVATIONS_COLLECTION = "observations";
     static final String CONTROLSTREAMS_COLLECTION = "controlstreams";
@@ -598,6 +599,27 @@ public class ConSysApiClient
         }
     }
 
+
+    public CompletableFuture<String> addSubDeployment(String deploymentID, IDeploymentWithDesc deployment)
+    {
+        try
+        {
+            var buffer = new ByteArrayOutputStream();
+            var ctx = new RequestContext(buffer);
+
+            var binding = new DeploymentBindingSmlJson(ctx, null, false);
+            binding.serialize(null, deployment, false);
+
+            return sendPostRequest(
+                    endpoint.resolve(DEPLOYMENTS_COLLECTION + "/" + deploymentID + "/" + SUBDEPLOYMENTS_COLLECTION),
+                    ResourceFormat.SML_JSON,
+                    buffer.toByteArray());
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException("Error initializing deployment binding", e);
+        }
+    }
 
     public CompletableFuture<Integer> updateDeployment(String deploymentID, IDeploymentWithDesc deployment)
     {

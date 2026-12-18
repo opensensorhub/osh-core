@@ -136,10 +136,13 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
         dataBaseView.getDeploymentStore().selectEntries(
                         new DeploymentFilter.Builder()
                                 .withCurrentVersion()
+                                .withNoParent()
                                 .build()
                 )
                 .forEach(entry -> {
-                    registerDeployment(entry.getKey().getInternalID(), entry.getValue());
+                    var remoteId = registerDeployment(entry.getKey().getInternalID(), entry.getValue());
+                    if (remoteId != null)
+                        checkSubDeployments(entry.getKey().getInternalID(), remoteId);
                 });
 
         dataBaseView.getFoiStore().selectEntries(
@@ -298,6 +301,31 @@ public class ConSysApiClientModule extends AbstractModule<ConSysApiClientConfig>
             return deploymentID;
         } catch (InterruptedException | ExecutionException e) {
             getLogger().error("Error registering deployment {}", deployment.getUniqueIdentifier(), e);
+            return null;
+        }
+    }
+
+    protected void checkSubDeployments(BigId parentInternalID, String parentRemoteID) {
+        dataBaseView.getDeploymentStore().selectEntries(
+                new DeploymentFilter.Builder()
+                        .withParents(parentInternalID)
+                        .withCurrentVersion()
+                        .build())
+                .forEach(entry -> {
+                    var remoteId = registerSubDeployment(parentRemoteID, entry.getValue());
+                    if (remoteId != null)
+                        checkSubDeployments(entry.getKey().getInternalID(), remoteId);
+                });
+    }
+
+    protected String registerSubDeployment(String parentDeploymentID, IDeploymentWithDesc deployment) {
+        try {
+            String deploymentID = tryUpdateDeployment(deployment);
+            if(deploymentID == null)
+                deploymentID = client.addSubDeployment(parentDeploymentID, deployment).get();
+            return deploymentID;
+        } catch (InterruptedException | ExecutionException e) {
+            getLogger().error("Error registering subdeployment {}", deployment.getUniqueIdentifier(), e);
             return null;
         }
     }

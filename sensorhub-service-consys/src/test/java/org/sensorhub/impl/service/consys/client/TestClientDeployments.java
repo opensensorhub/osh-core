@@ -104,6 +104,32 @@ public class TestClientDeployments extends TestClientBase
     }
 
 
+    @Test
+    public void testAddSubDeployment() throws Exception {
+        var parent = createDeployment(1);
+        var parentId = addDeployment(parent, true);
+
+        var child = createDeployment(2);
+        var childId = ConSysApiClient
+                .newBuilder(apiRootUrl)
+                .build()
+                .addSubDeployment(parentId, child).get();
+
+        assertFalse(Strings.isNullOrEmpty(childId));
+        checkUriExists(apiRootUrl + "/" + DEPLOYMENT_COLLECTION + "/" + parentId + "/subdeployments/" + childId);
+        
+        var result = ConSysApiClient
+                .newBuilder(apiRootUrl)
+                .build()
+                .getDeploymentById(childId, ResourceFormat.JSON).get();
+
+        assertEquals(childId, result.getId());
+        assertEquals(child.getUniqueIdentifier(), result.getUniqueIdentifier());
+        assertEquals(child.getName(), result.getName());
+        assertEquals(child.getDescription(), result.getDescription());
+    }
+
+
     private IDeploymentWithDesc createDeployment(int num)
     {
         var deploymentUid = getDeploymentUid(num);
