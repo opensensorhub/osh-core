@@ -60,6 +60,7 @@ import org.vast.data.DataBlockDouble;
 import org.vast.data.TextEncodingImpl;
 import org.vast.swe.SWEHelper;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.opengis.swe.v20.DataComponent;
 import net.opengis.swe.v20.DataEncoding;
 
@@ -97,6 +98,7 @@ public class TestCommandsLoad extends AbstractTestApiBase
     static final boolean RUN_STRESS = Boolean.getBoolean("loadtest.stress");
     static final int OBS_RECORD_SIZE = Integer.getInteger("loadtest.obsRecordSize", 20); // number of double fields
     static final long COMPLETION_TIMEOUT_MS = 60000;
+    static final String REJECT_MSG = "Command not allowed in current state";
 
     @Rule
     public TestName testName = new TestName();
@@ -120,7 +122,10 @@ public class TestCommandsLoad extends AbstractTestApiBase
 
             /* complete future only when command is executed, so commands
                are processed one at a time by the framework */
-            SEQUENTIAL
+            SEQUENTIAL,
+
+            /* reject all commands synchronously */
+            REJECT
         }
 
         final DataComponent cmdStruct;
@@ -157,6 +162,10 @@ public class TestCommandsLoad extends AbstractTestApiBase
         public CompletableFuture<ICommandStatus> submitCommand(ICommandData command)
         {
             received.incrementAndGet();
+
+            if (mode == Mode.REJECT)
+                return CompletableFuture.completedFuture(CommandStatus.rejected(command.getID(), REJECT_MSG));
+
             maxExecuting.accumulateAndGet(executing.incrementAndGet(), Math::max);
             Executor delayed = CompletableFuture.delayedExecutor(execDelayMs, TimeUnit.MILLISECONDS);
 
@@ -223,7 +232,7 @@ public class TestCommandsLoad extends AbstractTestApiBase
         
         int successCount()
         {
-            return count(200) + count(201);
+            return count(200);
         }
 
         double percentileMs(double p)
@@ -575,6 +584,37 @@ public class TestCommandsLoad extends AbstractTestApiBase
 
 
     /*
+     * Receiver rejects the command synchronously. The response must be 200
+     * (like for accepted commands) with the REJECTED status, including the
+     * reason, in the body.
+     */
+    @Test
+    public void testRejectedCommand() throws Exception
+    {
+        control.mode = LoadTestControl.Mode.REJECT;
+
+        var url = URI.create(concat(apiRootUrl, CONTROL_COLLECTION + "/" + controlStreamId + "/" + CMD_COLLECTION));
+        var req = HttpRequest.newBuilder(url)
+            .POST(HttpRequest.BodyPublishers.ofString("{\"parameters\": {\"value\": 1}}"))
+            .header("Content-Type", ResourceFormat.JSON.getMimeType())
+            .header("Accept", ResourceFormat.JSON.getMimeType())
+            .timeout(Duration.ofSeconds(30))
+            .build();
+
+        var client = HttpClient.newHttpClient();
+        var resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+        log.info("Rejected command response: {}\n{}", resp.statusCode(), resp.body());
+
+        assertEquals("Wrong HTTP status. Body: " + resp.body(), 200, resp.statusCode());
+
+        var status = JsonParser.parseString(resp.body()).getAsJsonObject();
+        assertEquals("REJECTED", status.get("statusCode").getAsString());
+        assertTrue("Missing rejection message", status.toString().contains(REJECT_MSG));
+        assertEquals(1, control.received.get());
+    }
+
+
+    /*
      * Stress test with many commands awaiting ACK at the same time on a single
      * command stream. This currently hits the EventBus thread pool limit
      * (one status subscriber per pending command), so it only reports results.
@@ -657,13 +697,12 @@ public class TestCommandsLoad extends AbstractTestApiBase
 
 
     /*
-     * The API currently responds with 200 and the initial command status in the
-     * body (the 201 code and Location header set by the servlet after the handler
-     * returns are lost because the response is already committed), so accept both
+     * The API responds to command requests with 200 and the initial command
+     * status in the body
      */
     static boolean isSuccess(int statusCode)
     {
-        return statusCode == 200 || statusCode == 201;
+        return statusCode == 200;
     }
     
     

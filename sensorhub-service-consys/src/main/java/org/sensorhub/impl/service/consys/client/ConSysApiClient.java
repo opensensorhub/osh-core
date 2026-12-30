@@ -1297,7 +1297,7 @@ public class ConSysApiClient
         BodyHandler<T> bodyHandler = resp -> {
             BodySubscriber<byte[]> upstream = BodySubscribers.ofByteArray();
             return BodySubscribers.mapping(upstream, body -> {
-                if (resp.statusCode() == 200) {
+                if (resp.statusCode() == 200 || resp.statusCode() == 201) {
                     var is = new ByteArrayInputStream(body);
                     return responseBodyMapper.apply(is);
                 } else {

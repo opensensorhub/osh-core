@@ -24,6 +24,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow.Subscriber;
 import java.util.concurrent.Flow.Subscription;
 import java.util.stream.Collectors;
+import javax.servlet.http.HttpServletResponse;
 import org.sensorhub.api.command.CommandEvent;
 import org.sensorhub.api.command.ICommandData;
 import org.sensorhub.api.command.ICommandStatus;
@@ -396,20 +397,24 @@ public class CommandHandler extends BaseResourceHandler<BigId, ICommandData, Com
                 
                 var status = statusFuture.get();
                 
-                // send http error if it's rejected synchronously
-                if (status.getStatusCode() == CommandStatusCode.REJECTED)
-                {
-                    throw ServiceErrors.internalErrorUnchecked(
-                        ErrorCode.INTERNAL_ERROR, "Command rejected: " + status.getMessage());
-                }
+                // a command rejected synchronously by the receiver is reported
+                // like an accepted one (200 + status) since it was still created
+                // in the DB; clients must check the status code in the response
+                // body (rejection reason is in the message)
                 
                 // serialize status info we received in response
                 if (ctx.getOutputStream() != null)
                 {
+                    // respond with 200 and the command status in the body
+                    // (flush to commit the response so the 201 status set by
+                    // the servlet for created resources is not applied)
+                    ctx.setResponseStatus(HttpServletResponse.SC_OK);
+                    
                     var statusHandler = (CommandStatusHandler)subResources.get(CommandStatusHandler.NAMES[0]);
                     ctx.setResponseFormat(ResourceFormat.JSON);
                     var statusBinding = statusHandler.getBinding(ctx, false);
                     statusBinding.serialize(null, status, false);
+                    ctx.getOutputStream().flush();
                 }
                 
                 return status.getCommandID();

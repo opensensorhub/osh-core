@@ -421,6 +421,18 @@ public class RequestContext
         if (resp != null)
             resp.addHeader(name, value);
     }
+
+
+    /**
+     * Sets the HTTP status code of the response. This must be called before
+     * any content is written to the response output stream.
+     * @param statusCode HTTP status code
+     */
+    public void setResponseStatus(int statusCode)
+    {
+        if (resp != null)
+            resp.setStatus(statusCode);
+    }
     
     
     public Map<String, String[]> getParameterMap()
