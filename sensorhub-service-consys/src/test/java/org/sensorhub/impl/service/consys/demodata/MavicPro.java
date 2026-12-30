@@ -84,6 +84,10 @@ public class MavicPro
             Instant.parse("2018-04-11T18:00:00Z")
         };
         
+        var derivedProps = createCustomProperties();
+        for (var prop: derivedProps)
+            Api.addOrUpdateProperty(prop, false);
+        
         for (int i = 0; i < serials.length; i++)
         {
             var mavic = createPlatformInstance(serials[i], validTimes[i]);
