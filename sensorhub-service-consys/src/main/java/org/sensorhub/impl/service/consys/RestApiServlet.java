@@ -167,6 +167,7 @@ public abstract class RestApiServlet extends HttpServlet
             var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
+            disableAsyncTimeout(ctx, aCtx);
             CompletableFuture.runAsync(() -> {
                 try
                 {
@@ -224,6 +225,7 @@ public abstract class RestApiServlet extends HttpServlet
             var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
+            disableAsyncTimeout(ctx, aCtx);
             CompletableFuture.runAsync(() -> {
                 try
                 {
@@ -301,6 +303,7 @@ public abstract class RestApiServlet extends HttpServlet
             var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
+            disableAsyncTimeout(ctx, aCtx);
             CompletableFuture.runAsync(() -> {
                 try
                 {
@@ -359,6 +362,7 @@ public abstract class RestApiServlet extends HttpServlet
             var userId = req.getRemoteUser();
             
             final AsyncContext aCtx = req.startAsync(req, resp);
+            disableAsyncTimeout(ctx, aCtx);
             CompletableFuture.runAsync(() -> {
                 try
                 {
@@ -523,6 +527,28 @@ public abstract class RestApiServlet extends HttpServlet
     }
     
     
+    /*
+     * Disable the servlet async timeout (30s by default in Jetty).
+     * With a timeout set, Jetty schedules a timeout task when the container
+     * thread returns from doXXX (while holding the HttpChannelState monitor)
+     * and cancels it on complete(), both of which take the lock of the shared
+     * Jetty scheduler queue. On JDK < 24, virtual threads blocked on the
+     * HttpChannelState monitor pin their carrier, which can deadlock the
+     * virtual thread scheduler. The timeout is useless anyway since it would
+     * not stop the virtual thread handling the request (stalled I/O is still
+     * covered by the connector idle timeout).
+     * The original timeout value is kept as the default request timeout used
+     * by handlers (e.g. when waiting for a command ACK).
+     */
+    protected void disableAsyncTimeout(RequestContext ctx, AsyncContext aCtx)
+    {
+        var timeout = aCtx.getTimeout();
+        if (timeout > 0)
+            ctx.setRequestTimeout(timeout);
+        aCtx.setTimeout(0);
+    }
+
+
     protected void handleRejectedRequest(HttpServletRequest req, HttpServletResponse resp)
     {
         log.debug("Too many concurrent requests, rejecting {} {}", req.getMethod(), req.getRequestURI());
