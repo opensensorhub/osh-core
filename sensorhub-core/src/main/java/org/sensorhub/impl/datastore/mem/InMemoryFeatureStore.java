@@ -14,6 +14,8 @@ Copyright (C) 2019 Sensia Software LLC. All Rights Reserved.
 
 package org.sensorhub.impl.datastore.mem;
 
+import java.util.HashMap;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 import org.sensorhub.api.datastore.IdProvider;
 import org.sensorhub.api.datastore.feature.FeatureFilter;
@@ -34,7 +36,7 @@ import org.vast.ogc.gml.IFeature;
  * @author Alex Robin
  * @date Sep 28, 2019
  */
-public class InMemoryFeatureStore extends InMemoryBaseFeatureStore<IFeature, FeatureField, FeatureFilter> implements IFeatureStore
+public class InMemoryFeatureStore extends InMemoryBaseFeatureStore<IFeature, FeatureField, FeatureFilter> implements IFeatureStore, Cloneable
 {
     
     public InMemoryFeatureStore(int idScope)
@@ -61,5 +63,37 @@ public class InMemoryFeatureStore extends InMemoryBaseFeatureStore<IFeature, Fea
         }
         
         return resultStream;
+    }
+
+
+    /**
+     * Creates an independent copy of this store: the copy has its own maps,
+     * keys and spatial index, so writing to one store never changes the other.
+     * Feature objects themselves are shared since they are not modified in place.
+     * Base class fields are final, so this cannot rely on {@link Object#clone()}.
+     */
+    @Override
+    public synchronized InMemoryFeatureStore clone()
+    {
+        var copy = new InMemoryFeatureStore(idScope, idProvider);
+
+        // copy keys since valid time of a MutableFeatureKey is updated in place
+        var newKeys = new HashMap<Long, FeatureKey>();
+        for (var entry: map.entrySet())
+        {
+            var key = new MutableFeatureKey(entry.getKey());
+            newKeys.put(key.getInternalID().getIdAsLong(), key);
+            copy.map.put(key, entry.getValue());
+            copy.addToSpatialIndex(key, entry.getValue());
+        }
+
+        // UID index must point to the same key objects as the main map
+        for (var entry: uidMap.entrySet())
+            copy.uidMap.put(entry.getKey(), newKeys.get(entry.getValue().getInternalID().getIdAsLong()));
+
+        for (var entry: parentChildMap.entrySet())
+            copy.parentChildMap.put(entry.getKey(), new TreeSet<>(entry.getValue()));
+
+        return copy;
     }
 }
